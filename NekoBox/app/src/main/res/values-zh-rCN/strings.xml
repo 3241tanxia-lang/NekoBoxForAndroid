@@ -9,6 +9,17 @@
     <string name="strategy_loadbalance">自动：负载均衡</string>
     <string name="strategy_random">自动：随机</string>
     <string name="strategy_stable">自动：最稳定</string>
+    <string name="action_new_strategy_group">策略组</string>
+    <string name="strategy_group_create_title">建立策略组</string>
+    <string name="strategy_group_name">名称</string>
+    <string name="strategy_group_name_suffix">%1$s 策略组</string>
+    <string name="strategy_group_source">从哪里加入节点</string>
+    <string name="strategy_group_source_all">全部群组</string>
+    <string name="strategy_group_filter">名称过滤</string>
+    <string name="strategy_group_filter_hint">可选，填写正则表达式</string>
+    <string name="strategy_group_created">已建立 %1$s，加入 %2$d 个节点</string>
+    <string name="strategy_group_empty">没有符合条件的节点</string>
+    <string name="strategy_group_filter_invalid">名称过滤无效</string>
     <string name="group_strategy_applied">节点策略已设为 %1$s</string>
     <string name="menu_route_rules">分流规则</string>
     <string name="route_apply_complete">套用完整分流规则</string>

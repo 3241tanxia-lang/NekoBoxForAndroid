@@ -1001,6 +1001,10 @@ class ConfigurationFragment() : ToolbarFragment(R.layout.layout_group_list),
                 startActivity(Intent(requireActivity(), ChainSettingsActivity::class.java))
             }
 
+            R.id.action_new_strategy_group, R.id.action_new_strategy_group_manual -> {
+                showCreateStrategyGroupDialog()
+            }
+
             R.id.action_update_subscription -> {
                 val group = DataStore.currentGroup()
                 if (group.type != GroupType.SUBSCRIPTION) {
@@ -4201,6 +4205,133 @@ class ConfigurationFragment() : ToolbarFragment(R.layout.layout_group_list),
                         if (idx >= 0) listAdapter.notifyItemChanged(idx)
                     }
                 }
+            }
+        }
+    }
+
+    private fun showCreateStrategyGroupDialog() {
+        val ctx = context ?: return
+        runOnDefaultDispatcher {
+            val groups = SagerDatabase.groupDao.allGroups()
+            val current = DataStore.currentGroup()
+            onMainDispatcher {
+                if (!isAdded) return@onMainDispatcher
+                val density = resources.displayMetrics.density
+                val pad = (20 * density).toInt()
+                val layout = android.widget.LinearLayout(ctx).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    setPadding(pad, pad / 2, pad, 0)
+                }
+                val nameInput = android.widget.EditText(ctx).apply {
+                    hint = getString(R.string.strategy_group_name)
+                    setText(getString(R.string.strategy_group_name_suffix, current.displayName()))
+                    setSelection(text.length)
+                }
+                val strategyLabels = listOf(
+                    getString(R.string.strategy_urltest),
+                    getString(R.string.strategy_fallback),
+                    getString(R.string.strategy_loadbalance),
+                    getString(R.string.strategy_random),
+                    getString(R.string.strategy_stable),
+                )
+                val strategyValues = listOf(
+                    GroupStrategy.URLTEST,
+                    GroupStrategy.FALLBACK,
+                    GroupStrategy.LOADBALANCE,
+                    GroupStrategy.RANDOM,
+                    GroupStrategy.STABLE,
+                )
+                val strategySpinner = android.widget.Spinner(ctx).apply {
+                    adapter = android.widget.ArrayAdapter(
+                        ctx,
+                        android.R.layout.simple_spinner_dropdown_item,
+                        strategyLabels,
+                    )
+                }
+                val sourceLabels = mutableListOf(getString(R.string.strategy_group_source_all))
+                val sourceIds = mutableListOf(-1L)
+                groups.forEach { group ->
+                    sourceLabels.add(group.displayName())
+                    sourceIds.add(group.id)
+                }
+                val sourceSpinner = android.widget.Spinner(ctx).apply {
+                    adapter = android.widget.ArrayAdapter(
+                        ctx,
+                        android.R.layout.simple_spinner_dropdown_item,
+                        sourceLabels,
+                    )
+                    val currentIndex = sourceIds.indexOf(current.id)
+                    if (currentIndex >= 0) setSelection(currentIndex)
+                }
+                val filterInput = android.widget.EditText(ctx).apply {
+                    hint = getString(R.string.strategy_group_filter_hint)
+                }
+                layout.addView(nameInput)
+                layout.addView(strategySpinner)
+                layout.addView(sourceSpinner)
+                layout.addView(filterInput)
+                MaterialAlertDialogBuilder(ctx)
+                    .setTitle(R.string.strategy_group_create_title)
+                    .setView(layout)
+                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                        val name = nameInput.text?.toString()?.trim().orEmpty()
+                            .ifBlank { getString(R.string.strategy_group_name_suffix, current.displayName()) }
+                        val strategy = strategyValues[strategySpinner.selectedItemPosition.coerceIn(strategyValues.indices)]
+                        val sourceId = sourceIds[sourceSpinner.selectedItemPosition.coerceIn(sourceIds.indices)]
+                        val filter = filterInput.text?.toString()?.trim().orEmpty()
+                        createStrategyGroup(name, strategy, sourceId, filter)
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+        }
+    }
+
+    private fun createStrategyGroup(name: String, strategy: Int, sourceGroupId: Long, filter: String) {
+        runOnDefaultDispatcher {
+            val matcher = if (filter.isBlank()) {
+                null
+            } else {
+                runCatching { Regex(filter) }.getOrElse {
+                    onMainDispatcher {
+                        if (isAdded) snackbar(getString(R.string.strategy_group_filter_invalid)).show()
+                    }
+                    return@runOnDefaultDispatcher
+                }
+            }
+            val sourceProfiles = if (sourceGroupId < 0L) {
+                SagerDatabase.groupDao.allGroups().flatMap { SagerDatabase.proxyDao.getByGroup(it.id) }
+            } else {
+                SagerDatabase.proxyDao.getByGroup(sourceGroupId)
+            }.filter { profile ->
+                matcher == null || matcher.containsMatchIn(profile.displayName())
+            }
+            if (sourceProfiles.isEmpty()) {
+                onMainDispatcher {
+                    if (isAdded) snackbar(getString(R.string.strategy_group_empty)).show()
+                }
+                return@runOnDefaultDispatcher
+            }
+            val group = GroupManager.createGroup(
+                ProxyGroup(
+                    name = name,
+                    type = GroupType.BASIC,
+                    isSelector = true,
+                    strategy = strategy,
+                )
+            )
+            var firstId = 0L
+            sourceProfiles.forEach { profile ->
+                val created = ProfileManager.createProfile(group.id, profile.requireBean().clone())
+                if (firstId == 0L) firstId = created.id
+            }
+            if (firstId > 0L) {
+                DataStore.selectedProxy = firstId
+                DataStore.selectedGroup = group.id
+            }
+            onMainDispatcher {
+                if (!isAdded) return@onMainDispatcher
+                snackbar(getString(R.string.strategy_group_created, group.displayName(), sourceProfiles.size)).show()
             }
         }
     }

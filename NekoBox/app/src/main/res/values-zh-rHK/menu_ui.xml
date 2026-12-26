@@ -8,6 +8,17 @@
     <string name="strategy_loadbalance">自動：負載均衡</string>
     <string name="strategy_random">自動：隨機</string>
     <string name="strategy_stable">自動：最穩定</string>
+    <string name="action_new_strategy_group">策略組</string>
+    <string name="strategy_group_create_title">建立策略組</string>
+    <string name="strategy_group_name">名稱</string>
+    <string name="strategy_group_name_suffix">%1$s 策略組</string>
+    <string name="strategy_group_source">從哪裡加入節點</string>
+    <string name="strategy_group_source_all">全部群組</string>
+    <string name="strategy_group_filter">名稱過濾</string>
+    <string name="strategy_group_filter_hint">可選，填寫正規表示式</string>
+    <string name="strategy_group_created">已建立 %1$s，加入 %2$d 個節點</string>
+    <string name="strategy_group_empty">沒有符合條件的節點</string>
+    <string name="strategy_group_filter_invalid">名稱過濾無效</string>
     <string name="group_strategy_applied">節點策略已設為 %1$s</string>
     <string name="menu_route_rules">分流規則</string>
     <string name="menu_dashboard">儀表板</string>

@@ -11,6 +11,17 @@
     <string name="strategy_loadbalance">Auto: load balance</string>
     <string name="strategy_random">Auto: random</string>
     <string name="strategy_stable">Auto: most stable</string>
+    <string name="action_new_strategy_group">Strategy group</string>
+    <string name="strategy_group_create_title">Create strategy group</string>
+    <string name="strategy_group_name">Name</string>
+    <string name="strategy_group_name_suffix">%1$s strategy group</string>
+    <string name="strategy_group_source">Add nodes from</string>
+    <string name="strategy_group_source_all">All groups</string>
+    <string name="strategy_group_filter">Name filter</string>
+    <string name="strategy_group_filter_hint">Optional regular expression</string>
+    <string name="strategy_group_created">Created %1$s with %2$d nodes</string>
+    <string name="strategy_group_empty">No nodes matched this strategy group</string>
+    <string name="strategy_group_filter_invalid">Invalid name filter</string>
     <string name="group_strategy_applied">Node strategy set to %1$s</string>
     <string name="menu_route_rules">Routing rules</string>
     <string name="route_apply_complete">Apply complete routing rules</string>
