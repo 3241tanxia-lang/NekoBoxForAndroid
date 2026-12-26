@@ -723,7 +723,15 @@ fun buildConfig(
                     Logs.w("Skipping broken non-selected profile '${member.displayName()}' (#${member.id}) in selector group: ${err.message}")
                 },
             )
-            val selectorOutbounds = list.mapNotNull { tagMap[it.id] }
+            val selectedTag = tagMap[proxy.id]
+            val selectorOutbounds = buildList {
+                // urltest uses the first member until latency history exists.
+                // Keep the node the user selected ahead of subscription info entries.
+                if (!selectedTag.isNullOrBlank()) add(selectedTag)
+                list.mapNotNull { tagMap[it.id] }.forEach { tag ->
+                    if (tag != selectedTag) add(tag)
+                }
+            }
             selectorCandidateTags.addAll(selectorOutbounds)
             val strategy = group.strategy
             when (strategy) {

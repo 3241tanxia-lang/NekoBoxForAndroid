@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="proxy_core">代理核心</string>
+    <string name="group_strategy">節點策略</string>
+    <string name="strategy_manual">手動選擇</string>
+    <string name="strategy_urltest">自動：最低延遲</string>
+    <string name="strategy_fallback">自動：故障轉移</string>
+    <string name="strategy_loadbalance">自動：負載均衡</string>
+    <string name="group_strategy_applied">節點策略已設為 %1$s</string>
+    <string name="menu_route_rules">分流規則</string>
+    <string name="menu_dashboard">儀表板</string>
+    <string name="route_apply_complete">套用完整分流規則</string>
+    <string name="route_apply_complete_message">要用內建完整分流範本取代目前規則嗎？</string>
+    <string name="route_mode_rule">智慧分流 (Rule)</string>
+    <string name="route_mode_global">全域代理 (Global)</string>
+    <string name="route_mode_switched">已切換為：%1$s</string>
+    <string name="more_options">更多</string>
+    <string name="action_search_nodes">搜尋節點</string>
+    <string name="search_nodes_hint">搜尋節點名稱或位址…</string>
+    <string name="hide_node_address">隱藏位址（方便截圖）</string>
+    <string name="update_current_subscription">更新目前群組的訂閱</string>
+    <string name="action_group_private_dns">DoH 管理</string>
+    <string name="subscription_config_view_edit">訂閱設定檔</string>
+    <string name="connection_test_tcp_ping">TCP 延遲</string>
+    <string name="connection_test_url_test">網址延遲測試</string>
+    <string name="speed_test_settings">測速</string>
+    <string name="speed_test_group">測速本群組</string>
+    <string name="speed_test_retry_failed">重試測速失敗的節點</string>
+    <string name="group_order_by_download_speed">以下載速度</string>
+    <string name="group_order_by_upload_speed">以上傳速度</string>
+    <string name="remove_duplicate">移除重複伺服器</string>
+    <string name="clear_traffic_statistics">清除流量統計資料</string>
+    <string name="connection_test_clear_results">清除測試結果</string>
+    <string name="connection_test_delete_unavailable">清除不可用節點</string>
+    <string name="sort_and_layout">排序與佈局</string>
+    <string name="group_order_origin">原始</string>
+    <string name="group_order_by_name">以名稱</string>
+    <string name="group_order_by_delay">以延遲</string>
+    <string name="layout_single">單列</string>
+    <string name="layout_double">雙列</string>
+    <string name="vpn_connected">已連線，輕觸以檢查連線能力</string>
+    <string name="connection_test_refused">連線被拒</string>
+</resources>

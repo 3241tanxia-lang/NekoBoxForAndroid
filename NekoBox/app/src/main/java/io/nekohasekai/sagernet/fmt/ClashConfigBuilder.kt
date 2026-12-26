@@ -76,6 +76,12 @@ fun buildClashRuntimeConfig(
     }
 
     val selected = tagMap[proxy.id] ?: names.firstOrNull() ?: "DIRECT"
+    val orderedNames = buildList {
+        if (selected != "DIRECT" || names.isEmpty()) add(selected)
+        names.forEach { name ->
+            if (name != selected) add(name)
+        }
+    }.ifEmpty { listOf("DIRECT") }
     val strategy = group?.strategy ?: GroupStrategy.SELECTOR
     val groupType = when (strategy) {
         GroupStrategy.URLTEST -> "url-test"
@@ -86,7 +92,7 @@ fun buildClashRuntimeConfig(
     val proxyGroup = linkedMapOf<String, Any?>(
         "name" to "proxy",
         "type" to groupType,
-        "proxies" to names.ifEmpty { listOf("DIRECT") },
+        "proxies" to orderedNames,
     )
     if (groupType == "select") {
         proxyGroup["default-selected"] = selected

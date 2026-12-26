@@ -571,7 +571,45 @@ func UrlTest(i *BoxInstance, link string, timeout int32) (latency int32, err err
 		stop := context.AfterFunc(instCtx, client.CloseIdleConnections)
 		defer stop()
 	}
-	return speedtest.UrlTestContext(instCtx, client, link, timeout, speedtest.UrlTestStandard_RTT)
+	latency, err = speedtest.UrlTestContext(instCtx, client, link, timeout, speedtest.UrlTestStandard_RTT)
+	if err != nil && (instCtx == nil || instCtx.Err() == nil) {
+		// Auto groups can still be probing when the status-bar test starts.
+		time.Sleep(400 * time.Millisecond)
+		client.CloseIdleConnections()
+		latency, err = speedtest.UrlTestContext(instCtx, client, link, timeout, speedtest.UrlTestStandard_RTT)
+	}
+	return latency, err
+}
+
+func dialProxyWithMemberFallback(ctx context.Context, instance *box.Box, network string, destination M.Socksaddr) (net.Conn, error) {
+	proxyOut, ok := instance.Outbound().Outbound("proxy")
+	if !ok {
+		return nil, errors.New("proxy outbound missing")
+	}
+	conn, err := proxyOut.DialContext(ctx, network, destination)
+	if err == nil {
+		return conn, nil
+	}
+	group, isGroup := proxyOut.(adapter.OutboundGroup)
+	if !isGroup {
+		return nil, err
+	}
+	lastErr := err
+	for _, tag := range group.All() {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		member, loaded := instance.Outbound().Outbound(tag)
+		if !loaded || member == nil || member.Tag() == proxyOut.Tag() {
+			continue
+		}
+		memberConn, memberErr := member.DialContext(ctx, network, destination)
+		if memberErr == nil {
+			return memberConn, nil
+		}
+		lastErr = memberErr
+	}
+	return nil, lastErr
 }
 
 func createProxyHttpClient(instance *box.Box, tracker adapter.ConnectionTracker, timeout time.Duration) *http.Client {
@@ -603,8 +641,8 @@ func createProxyHttpClientWithContext(instance *box.Box, instCtx context.Context
 				return d.DialContext(ctx, network, addr)
 			}
 			destination := M.ParseSocksaddr(addr)
-			if proxyOut, ok := instance.Outbound().Outbound("proxy"); ok {
-				return proxyOut.DialContext(ctx, network, destination)
+			if _, ok := instance.Outbound().Outbound("proxy"); ok {
+				return dialProxyWithMemberFallback(ctx, instance, network, destination)
 			}
 			if proxyEndpoint, ok := instance.Endpoint().Get("proxy"); ok {
 				return proxyEndpoint.DialContext(ctx, network, destination)

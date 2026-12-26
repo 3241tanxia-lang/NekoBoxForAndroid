@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="card_hidden_title">位址已隱藏</string>
+    <string name="card_entry_badge">入口</string>
+    <string name="card_exit_badge">出口</string>
+    <string name="topology_mode_relay">[中轉]</string>
+    <string name="topology_mode_direct">[直連]</string>
+    <string name="card_entry_literal">設定入口</string>
+    <string name="card_entry_dns">入口 DNS 回應</string>
+    <string name="card_exit_sample">實測出口</string>
+    <string name="card_ip_probe">檢測節點拓撲</string>
+    <string name="card_ip_probe_disclosure">首次測拓撲說明：節點入口網域會先透過本群組 DNS 或直連 DNS 解析，並經由該節點加密通道實測入口與出口 IP、歸屬地區/ASN 服務商，以及直連或中轉。確認後，之後點擊會直接測拓撲；開啟「隱藏位址」時只遮蔽 IP，保留地區與服務商。</string>
+    <string name="card_ip_probe_failed">拓撲檢測失敗，請檢查節點連線或網路。</string>
+    <string name="card_ip_probe_entry_only">已識別入口拓撲，該節點出口暫時無法連線。</string>
+    <string name="card_ip_probe_complete">節點拓撲已更新。</string>
+    <string name="card_speed_test">測速</string>
+    <string name="card_ip_probe_short">測拓撲</string>
+    <string name="card_ip_probe_probing">測拓撲中…</string>
+    <string name="card_ip_tap_isp_hint">點擊測拓撲（識別服務商與出口）</string>
+    <string name="card_ip_probe_started">正在檢測節點拓撲…</string>
+    <string name="card_ip_probe_busy">正在檢測節點拓撲，請稍候…</string>
+    <string name="surge_ip_tap_to_probe">點擊檢測目前節點拓撲（入口 → 出口 / 服務商）</string>
+    <string name="action_probe_group_ip_info">測本群組節點拓撲</string>
+    <string name="group_ip_probe_testing">正在測拓撲：%1$s</string>
+    <string name="group_topology_complete">本群組拓撲檢測完成：已識別 %1$d / %2$d 個節點</string>
+    <string name="surge_status_idle_hint">未連線 · 點擊右下角按鈕啟動</string>
+    <string name="surge_drawer_subtitle">sing-box · mihomo 雙核代理引擎</string>
+    <string name="group_dns_multi_hint">每行一個端點：第一行為主端點，後續為依序回退的鏡像。</string>
+    <plurals name="group_node_dns_count">
+        <item quantity="other">已設定 %d 個端點（第一行為主端點）</item>
+    </plurals>
+</resources>

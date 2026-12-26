@@ -139,7 +139,8 @@ func urlTestMihomo(link string, timeout int32) (int32, error) {
 	timeoutDur := time.Duration(timeout) * time.Millisecond
 	transport := &http.Transport{
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-			proxy, loaded := tunnel.Proxies()["proxy"]
+			proxies := tunnel.Proxies()
+			proxy, loaded := proxies["proxy"]
 			if !loaded || proxy == nil {
 				var d net.Dialer
 				return d.DialContext(ctx, network, addr)
@@ -148,7 +149,27 @@ func urlTestMihomo(link string, timeout int32) (int32, error) {
 			if err := metadata.SetRemoteAddress(addr); err != nil {
 				return nil, err
 			}
-			return proxy.DialContext(ctx, metadata)
+			conn, dialErr := proxy.DialContext(ctx, metadata)
+			if dialErr == nil {
+				return conn, nil
+			}
+			for name, candidate := range proxies {
+				if name == "proxy" || name == "DIRECT" || name == "REJECT" || candidate == nil {
+					continue
+				}
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				memberMeta := &constant.Metadata{NetWork: constant.TCP}
+				if err := memberMeta.SetRemoteAddress(addr); err != nil {
+					continue
+				}
+				memberConn, memberErr := candidate.DialContext(ctx, memberMeta)
+				if memberErr == nil {
+					return memberConn, nil
+				}
+			}
+			return nil, dialErr
 		},
 		TLSHandshakeTimeout:   timeoutDur,
 		ResponseHeaderTimeout: timeoutDur,
