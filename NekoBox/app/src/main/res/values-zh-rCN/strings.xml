@@ -7,6 +7,8 @@
     <string name="strategy_urltest">自动：最低延迟</string>
     <string name="strategy_fallback">自动：故障转移</string>
     <string name="strategy_loadbalance">自动：负载均衡</string>
+    <string name="strategy_random">自动：随机</string>
+    <string name="strategy_stable">自动：最稳定</string>
     <string name="group_strategy_applied">节点策略已设为 %1$s</string>
     <string name="menu_route_rules">分流规则</string>
     <string name="route_apply_complete">套用完整分流规则</string>

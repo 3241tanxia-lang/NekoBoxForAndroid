@@ -120,6 +120,12 @@
                         <item
                             android:id="@+id/action_strategy_loadbalance"
                             android:title="@string/strategy_loadbalance" />
+                        <item
+                            android:id="@+id/action_strategy_random"
+                            android:title="@string/strategy_random" />
+                        <item
+                            android:id="@+id/action_strategy_stable"
+                            android:title="@string/strategy_stable" />
                     </group>
                 </menu>
             </item>

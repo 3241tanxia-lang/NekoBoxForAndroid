@@ -160,7 +160,8 @@ fun buildConfig(
                 it > 0 && it != proxy.id && !parseCustomRuleDirectives(rule.config).overridesGuiOutbound
             }
         }.toHashSet().toList()).associateBy { it.id }
-    val buildSelector = !forTest && group?.isSelector == true && !forExport
+    val autoStrategy = (group?.strategy ?: GroupStrategy.SELECTOR) != GroupStrategy.SELECTOR
+    val buildSelector = !forTest && group != null && !forExport && (group.isSelector || autoStrategy)
     val userDNSRuleList = mutableListOf<DNSRule_DefaultOptions>()
     val domainListDNSDirectForce = mutableListOf<String>()
     val bypassDNSBeans = hashSetOf<AbstractBean>()
@@ -734,30 +735,29 @@ fun buildConfig(
             }
             selectorCandidateTags.addAll(selectorOutbounds)
             val strategy = group.strategy
-            when (strategy) {
-                GroupStrategy.URLTEST -> outbounds.add(0, CustomSingBoxOption(
+            val autoType = when (strategy) {
+                GroupStrategy.URLTEST -> "nb-urltest"
+                GroupStrategy.FALLBACK -> "nb-fallback"
+                GroupStrategy.LOADBALANCE -> "nb-loadbalance"
+                GroupStrategy.RANDOM -> "nb-random"
+                GroupStrategy.STABLE -> "nb-stable"
+                else -> null
+            }
+            if (autoType != null) {
+                outbounds.add(0, CustomSingBoxOption(
                     gson.toJson(
                         mapOf(
-                            "type" to "urltest",
+                            "type" to autoType,
                             "tag" to TAG_PROXY,
                             "outbounds" to selectorOutbounds,
                             "url" to DataStore.connectionTestURL,
-                            "interval" to "3m",
-                            "tolerance" to 50,
-                            "interrupt_exist_connections" to true,
+                            "interval" to "1m",
+                            "tolerance" to 30,
                         )
                     )
                 ))
-                GroupStrategy.FALLBACK, GroupStrategy.LOADBALANCE -> outbounds.add(0, CustomSingBoxOption(
-                    gson.toJson(
-                        mapOf(
-                            "type" to if (strategy == GroupStrategy.FALLBACK) "nb-fallback" else "nb-loadbalance",
-                            "tag" to TAG_PROXY,
-                            "outbounds" to selectorOutbounds,
-                        )
-                    )
-                ))
-                else -> outbounds.add(0, Outbound_SelectorOptions().apply {
+            } else {
+                outbounds.add(0, Outbound_SelectorOptions().apply {
                     type = "selector"
                     tag = TAG_PROXY
                     default_ = tagMap[proxy.id]

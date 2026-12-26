@@ -6,6 +6,8 @@
     <string name="strategy_urltest">自動：最低延遲</string>
     <string name="strategy_fallback">自動：故障轉移</string>
     <string name="strategy_loadbalance">自動：負載均衡</string>
+    <string name="strategy_random">自動：隨機</string>
+    <string name="strategy_stable">自動：最穩定</string>
     <string name="group_strategy_applied">節點策略已設為 %1$s</string>
     <string name="menu_route_rules">分流規則</string>
     <string name="menu_dashboard">儀表板</string>

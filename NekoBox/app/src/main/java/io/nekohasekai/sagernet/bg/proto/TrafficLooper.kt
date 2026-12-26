@@ -3,8 +3,10 @@ package io.nekohasekai.sagernet.bg.proto
 import androidx.room.withTransaction
 import io.nekohasekai.sagernet.aidl.SpeedDisplayData
 import io.nekohasekai.sagernet.aidl.TrafficData
+import io.nekohasekai.sagernet.GroupStrategy
 import io.nekohasekai.sagernet.bg.BaseService
 import io.nekohasekai.sagernet.bg.SagerConnection
+import io.nekohasekai.sagernet.bg.ServiceNotification
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProfileManager
 import io.nekohasekai.sagernet.database.ProxyEntity
@@ -503,6 +505,7 @@ class TrafficLooper(
     private val stateLock = Any()
     private val persistMutex = Mutex()
     private var job: Job? = null
+    private var autoSelectJob: Job? = null
     private val tracker = SelectorTrafficTracker()
 
     val selectorNowId: Long
@@ -551,10 +554,14 @@ class TrafficLooper(
 
     suspend fun stop() {
         val runningJob = job
+        val runningAutoSelect = autoSelectJob
         job = null
+        autoSelectJob = null
         runningJob?.cancel()
+        runningAutoSelect?.cancel()
         withTimeoutOrNull(2000L) {
             runningJob?.join()
+            runningAutoSelect?.join()
         }
         if (!DataStore.profileTrafficStatistics) return
         if (!proxy.isConfigInitialized) return
@@ -584,6 +591,27 @@ class TrafficLooper(
             ensureInitializedLocked()
         }
         job = sc.launch { loop() }
+        autoSelectJob = sc.launch { syncAutoSelection() }
+    }
+
+    private suspend fun syncAutoSelection() {
+        while (sc.isActive) {
+            delay(2000)
+            if (data.proxy !== proxy || !proxy.isInitialized()) continue
+            val groupId = proxy.config.selectorGroupId
+            if (groupId < 0L) continue
+            val group = SagerDatabase.groupDao.getById(groupId) ?: continue
+            if (group.strategy == GroupStrategy.SELECTOR) continue
+            val tag = runCatching { proxy.box.selectedOutboundTag() }.getOrDefault("")
+            val liveId = proxy.config.tagToProfileId[tag] ?: continue
+            if (liveId <= 0L || liveId == proxy.activeProfileId) continue
+            val entity = SagerDatabase.proxyDao.getById(liveId) ?: continue
+            data.applySelectorSelection(
+                expectedProxy = proxy,
+                liveId = liveId,
+                title = ServiceNotification.genTitle(entity),
+            )
+        }
     }
 
     fun selectMain(id: Long) {

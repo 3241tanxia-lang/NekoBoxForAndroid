@@ -84,9 +84,9 @@ fun buildClashRuntimeConfig(
     }.ifEmpty { listOf("DIRECT") }
     val strategy = group?.strategy ?: GroupStrategy.SELECTOR
     val groupType = when (strategy) {
-        GroupStrategy.URLTEST -> "url-test"
+        GroupStrategy.URLTEST, GroupStrategy.STABLE -> "url-test"
         GroupStrategy.FALLBACK -> "fallback"
-        GroupStrategy.LOADBALANCE -> "load-balance"
+        GroupStrategy.LOADBALANCE, GroupStrategy.RANDOM -> "load-balance"
         else -> "select"
     }
     val proxyGroup = linkedMapOf<String, Any?>(
@@ -98,8 +98,8 @@ fun buildClashRuntimeConfig(
         proxyGroup["default-selected"] = selected
     } else {
         proxyGroup["url"] = DataStore.connectionTestURL
-        proxyGroup["interval"] = 180
-        proxyGroup["tolerance"] = 50
+        proxyGroup["interval"] = 60
+        proxyGroup["tolerance"] = if (strategy == GroupStrategy.STABLE) 80 else 30
         proxyGroup["lazy"] = false
     }
     if (groupType == "load-balance") {

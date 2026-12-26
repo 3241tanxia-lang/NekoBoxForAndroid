@@ -198,6 +198,8 @@ object GroupStrategy {
     const val URLTEST = 1
     const val FALLBACK = 2
     const val LOADBALANCE = 3
+    const val RANDOM = 4
+    const val STABLE = 5
 }
 
 object CoreType {

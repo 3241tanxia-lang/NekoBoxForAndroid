@@ -9,6 +9,8 @@
     <string name="strategy_urltest">Auto: lowest latency</string>
     <string name="strategy_fallback">Auto: failover</string>
     <string name="strategy_loadbalance">Auto: load balance</string>
+    <string name="strategy_random">Auto: random</string>
+    <string name="strategy_stable">Auto: most stable</string>
     <string name="group_strategy_applied">Node strategy set to %1$s</string>
     <string name="menu_route_rules">Routing rules</string>
     <string name="route_apply_complete">Apply complete routing rules</string>

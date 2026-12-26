@@ -32,6 +32,15 @@
         <item>3</item>
     </string-array>
 
+    <string-array name="int_array_6">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+    </string-array>
+
     <string-array name="int_array_5">
         <item>0</item>
         <item>1</item>
@@ -457,6 +466,8 @@
         <item>@string/strategy_urltest</item>
         <item>@string/strategy_fallback</item>
         <item>@string/strategy_loadbalance</item>
+        <item>@string/strategy_random</item>
+        <item>@string/strategy_stable</item>
     </string-array>
     <string-array name="proxy_cores">
         <item>sing-box</item>

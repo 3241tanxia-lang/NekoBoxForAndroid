@@ -880,6 +880,8 @@ class ConfigurationFragment() : ToolbarFragment(R.layout.layout_group_list),
             R.id.action_strategy_urltest -> setCurrentGroupStrategy(GroupStrategy.URLTEST)
             R.id.action_strategy_fallback -> setCurrentGroupStrategy(GroupStrategy.FALLBACK)
             R.id.action_strategy_loadbalance -> setCurrentGroupStrategy(GroupStrategy.LOADBALANCE)
+            R.id.action_strategy_random -> setCurrentGroupStrategy(GroupStrategy.RANDOM)
+            R.id.action_strategy_stable -> setCurrentGroupStrategy(GroupStrategy.STABLE)
             R.id.action_open_route -> {
                 (activity as? MainActivity)?.displayFragmentWithId(R.id.nav_route)
             }
@@ -3773,7 +3775,12 @@ class ConfigurationFragment() : ToolbarFragment(R.layout.layout_group_list),
                                 deselectedIds.forEach { oldId ->
                                     ProfileManager.postUpdate(oldId, true)
                                 }
-                                if (DataStore.serviceState.canStop) {
+                                val group = SagerDatabase.groupDao.getById(proxyEntity.groupId)
+                                if (group != null && group.strategy != GroupStrategy.SELECTOR) {
+                                    group.isSelector = true
+                                    group.strategy = GroupStrategy.SELECTOR
+                                    GroupManager.updateGroup(group)
+                                } else if (DataStore.serviceState.canStop) {
                                     pf.requestSelectedProfileReload(proxyEntity.id)
                                 }
                             } else if (SagerNet.isTv) {
@@ -4216,6 +4223,8 @@ class ConfigurationFragment() : ToolbarFragment(R.layout.layout_group_list),
         GroupStrategy.URLTEST -> R.string.strategy_urltest
         GroupStrategy.FALLBACK -> R.string.strategy_fallback
         GroupStrategy.LOADBALANCE -> R.string.strategy_loadbalance
+        GroupStrategy.RANDOM -> R.string.strategy_random
+        GroupStrategy.STABLE -> R.string.strategy_stable
         else -> R.string.strategy_manual
     }
 

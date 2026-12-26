@@ -73,8 +73,11 @@ func nekoboxAndroidOutboundRegistry() *outbound.Registry {
 
 	group.RegisterSelector(registry)
 	group.RegisterURLTest(registry)
+	policygroup.RegisterURLTest(registry)
 	policygroup.RegisterFallback(registry)
 	policygroup.RegisterLoadBalance(registry)
+	policygroup.RegisterRandom(registry)
+	policygroup.RegisterStable(registry)
 
 	socks.RegisterOutbound(registry)
 	http.RegisterOutbound(registry)

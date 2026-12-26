@@ -158,6 +158,7 @@ type BoxInstance struct {
 
 	statsService        atomic.Pointer[v2rayapi.StatsService]
 	selector            *group.Selector
+	proxyGroup          adapter.OutboundGroup
 	pauseManager        pause.Manager
 	connManager         adapter.ConnectionManager
 	dnsRouter           adapter.DNSRouter
@@ -246,12 +247,7 @@ func NewSingBoxInstance(config string, localTransport LocalDNSTransport) (b *Box
 		dnsTransportManager: service.FromContext[adapter.DNSTransportManager](ctx),
 	}
 
-	// selector
-	if proxy, ok := b.Outbound().Outbound("proxy"); ok {
-		if selector, ok := proxy.(*group.Selector); ok {
-			b.selector = selector
-		}
-	}
+	bindProxyGroup(b)
 
 	return b, nil
 }
@@ -302,11 +298,7 @@ func NewTestSingBoxInstance(config string, localTransport LocalDNSTransport) (b 
 		dnsTransportManager: service.FromContext[adapter.DNSTransportManager](ctx),
 	}
 
-	if proxy, ok := b.Outbound().Outbound("proxy"); ok {
-		if selector, ok := proxy.(*group.Selector); ok {
-			b.selector = selector
-		}
-	}
+	bindProxyGroup(b)
 
 	return b, nil
 }
@@ -497,6 +489,22 @@ func (b *BoxInstance) QueryStats(tag, direct string) int64 {
 	return value.Stat.Value
 }
 
+func bindProxyGroup(b *BoxInstance) {
+	if b == nil || b.Box == nil {
+		return
+	}
+	proxy, ok := b.Outbound().Outbound("proxy")
+	if !ok {
+		return
+	}
+	if selector, ok := proxy.(*group.Selector); ok {
+		b.selector = selector
+	}
+	if grouped, ok := proxy.(adapter.OutboundGroup); ok {
+		b.proxyGroup = grouped
+	}
+}
+
 func (b *BoxInstance) SelectOutbound(tag string) bool {
 	if b != nil && b.mihomo {
 		return b.selectMihomoOutbound(tag)
@@ -521,6 +529,12 @@ func (b *BoxInstance) SelectedOutboundTag() string {
 		return ""
 	}
 	defer release()
+	if b.proxyGroup != nil {
+		selected := b.proxyGroup.Selected("tcp")
+		if selected != nil {
+			return selected.Tag()
+		}
+	}
 	if b.selector == nil {
 		return ""
 	}
