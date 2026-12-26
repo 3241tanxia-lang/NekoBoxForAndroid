@@ -1,4 +1,4 @@
-# NekoBox Revive
+# NekoBox Modify
 
 這是 [MatsuriDayo/NekoBoxForAndroid](https://github.com/MatsuriDayo/NekoBoxForAndroid) 的社群延續專案。原倉庫已於 2026-11-21 歸檔，最後正式版為 1.4.2（sing-box 1.12.19-neko-1）。
 

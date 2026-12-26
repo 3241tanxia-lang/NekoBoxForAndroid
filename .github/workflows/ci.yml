@@ -64,7 +64,7 @@ jobs:
             -keystore "$RUNNER_TEMP/revive.keystore" \
             -storepass revive-ci -keypass revive-ci \
             -alias revive -keyalg RSA -keysize 2048 -validity 3650 \
-            -dname "CN=NekoBox Revive CI"
+            -dname "CN=NekoBox Modify CI"
       - name: Build APKs
         working-directory: NekoBox
         env:
@@ -77,7 +77,7 @@ jobs:
           bash ./gradlew :app:assembleOssRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: NekoBox-Revive-apks
+          name: NekoBox-Modify-apks
           path: NekoBox/app/build/outputs/apk/oss/release/*.apk
           if-no-files-found: error
       - name: Publish GitHub Release
@@ -87,5 +87,5 @@ jobs:
         run: |
           gh release create "${GITHUB_REF_NAME}" \
             NekoBox/app/build/outputs/apk/oss/release/*.apk \
-            --title "NekoBox Revive ${GITHUB_REF_NAME}" \
+            --title "NekoBox Modify ${GITHUB_REF_NAME}" \
             --notes "Community continuation of NekoBox for Android. sing-box 1.14.10, mihomo 1.19.34, policy groups, complete routing preset."
