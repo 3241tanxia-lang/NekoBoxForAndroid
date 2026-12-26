@@ -809,6 +809,7 @@ object RawUpdater : GroupUpdater() {
 
             val previousEffectiveDns = liveGroup.effectiveNodeDnsList()
             val exists = SagerDatabase.proxyDao.getByGroup(liveGroup.id)
+                .filter { it.type != io.nekohasekai.sagernet.database.ProxyEntity.TYPE_STRATEGY_GROUP }
             val reconciled = reconcileSubscriptionProxies(
                 groupId = liveGroup.id,
                 exists = exists,

@@ -601,7 +601,9 @@ class TrafficLooper(
             val groupId = proxy.config.selectorGroupId
             if (groupId < 0L) continue
             val group = SagerDatabase.groupDao.getById(groupId) ?: continue
-            if (group.strategy == GroupStrategy.SELECTOR) continue
+            val selected = SagerDatabase.proxyDao.getById(DataStore.selectedProxy)
+            val strategyGroupSelected = selected?.type == io.nekohasekai.sagernet.database.ProxyEntity.TYPE_STRATEGY_GROUP
+            if (!strategyGroupSelected && group.strategy == GroupStrategy.SELECTOR) continue
             val tag = runCatching { proxy.box.selectedOutboundTag() }.getOrDefault("")
             val liveId = proxy.config.tagToProfileId[tag] ?: continue
             if (liveId <= 0L || liveId == proxy.activeProfileId) continue
@@ -610,6 +612,7 @@ class TrafficLooper(
                 expectedProxy = proxy,
                 liveId = liveId,
                 title = ServiceNotification.genTitle(entity),
+                updateSelectedProxy = !strategyGroupSelected,
             )
         }
     }

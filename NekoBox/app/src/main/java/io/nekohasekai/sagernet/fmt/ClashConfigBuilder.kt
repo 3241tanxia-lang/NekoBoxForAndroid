@@ -36,11 +36,12 @@ fun buildClashRuntimeConfig(
     forExport: Boolean = false,
 ): ConfigBuildResult {
     val group = SagerDatabase.groupDao.getById(proxy.groupId)
-    val members = if (group?.isSelector == true && !forExport) {
-        SagerDatabase.proxyDao.getByGroup(group.id)
-    } else {
-        listOf(proxy)
-    }
+    val strategyGroupBean = proxy.strategyGroupBean
+    val members = when {
+        strategyGroupBean != null && !forExport -> strategyGroupBean.resolveMembers()
+        group?.isSelector == true && !forExport -> SagerDatabase.proxyDao.getByGroup(group.id)
+        else -> listOf(proxy)
+    }.filter { it.type != ProxyEntity.TYPE_STRATEGY_GROUP }
     val proxies = mutableListOf<Map<String, Any?>>()
     val names = mutableListOf<String>()
     val tagMap = linkedMapOf<Long, String>()
@@ -82,7 +83,7 @@ fun buildClashRuntimeConfig(
             if (name != selected) add(name)
         }
     }.ifEmpty { listOf("DIRECT") }
-    val strategy = group?.strategy ?: GroupStrategy.SELECTOR
+    val strategy = strategyGroupBean?.strategy ?: group?.strategy ?: GroupStrategy.SELECTOR
     val groupType = when (strategy) {
         GroupStrategy.URLTEST, GroupStrategy.STABLE -> "url-test"
         GroupStrategy.FALLBACK -> "fallback"

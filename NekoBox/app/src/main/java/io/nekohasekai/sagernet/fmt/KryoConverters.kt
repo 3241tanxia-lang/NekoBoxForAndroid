@@ -8,6 +8,7 @@ import io.nekohasekai.sagernet.database.SubscriptionBean
 import io.nekohasekai.sagernet.fmt.http.HttpBean
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.internal.ChainBean
+import io.nekohasekai.sagernet.fmt.internal.StrategyGroupBean
 import io.nekohasekai.sagernet.fmt.mieru.MieruBean
 import io.nekohasekai.sagernet.fmt.naive.NaiveBean
 import io.nekohasekai.sagernet.fmt.shadowsocks.ShadowsocksBean
@@ -137,6 +138,9 @@ object KryoConverters {
 
     @TypeConverter @JvmStatic fun chainDeserialize(bytes: ByteArray?): ChainBean? =
         if (JavaUtil.isEmpty(bytes)) null else deserialize(ChainBean(), bytes)
+
+    @TypeConverter @JvmStatic fun strategyGroupDeserialize(bytes: ByteArray?): StrategyGroupBean? =
+        if (JavaUtil.isEmpty(bytes)) null else deserialize(StrategyGroupBean(), bytes)
 
     @TypeConverter @JvmStatic fun nekoDeserialize(bytes: ByteArray?): NekoBean? =
         if (JavaUtil.isEmpty(bytes)) null else deserialize(NekoBean(), bytes)

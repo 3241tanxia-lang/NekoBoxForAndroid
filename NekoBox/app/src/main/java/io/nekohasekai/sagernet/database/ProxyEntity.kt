@@ -11,6 +11,7 @@ import io.nekohasekai.sagernet.fmt.http.HttpBean
 import io.nekohasekai.sagernet.fmt.http.toUri
 import io.nekohasekai.sagernet.fmt.hysteria.*
 import io.nekohasekai.sagernet.fmt.internal.ChainBean
+import io.nekohasekai.sagernet.fmt.internal.StrategyGroupBean
 import io.nekohasekai.sagernet.fmt.mieru.MieruBean
 import io.nekohasekai.sagernet.fmt.mieru.toUri
 import io.nekohasekai.sagernet.fmt.naive.NaiveBean
@@ -78,6 +79,7 @@ data class ProxyEntity(
     var juicityBean: JuicityBean? = null,
     var masqueBean: MASQUEBean? = null,
     var chainBean: ChainBean? = null,
+    var strategyGroupBean: StrategyGroupBean? = null,
     var nekoBean: NekoBean? = null,
     var configBean: ConfigBean? = null,
     @ColumnInfo(defaultValue = "''") var speedTestMode: String = "",
@@ -116,6 +118,7 @@ data class ProxyEntity(
         const val TYPE_NEKO = 999
 
         const val TYPE_CHAIN = 8
+        const val TYPE_STRATEGY_GROUP = 26
 
         val chainName by lazy { app.getString(R.string.proxy_chain) }
 
@@ -264,6 +267,7 @@ data class ProxyEntity(
             TYPE_JUICITY -> juicityBean = if (byteArray.isEmpty() && !isStrict) null else decodeBean(JuicityBean())
             TYPE_MASQUE -> masqueBean = if (byteArray.isEmpty() && !isStrict) null else decodeBean(MASQUEBean())
             TYPE_CHAIN -> chainBean = if (byteArray.isEmpty() && !isStrict) null else decodeBean(ChainBean())
+            TYPE_STRATEGY_GROUP -> strategyGroupBean = if (byteArray.isEmpty() && !isStrict) null else decodeBean(StrategyGroupBean())
             TYPE_NEKO -> nekoBean = if (byteArray.isEmpty() && !isStrict) null else decodeBean(NekoBean())
             TYPE_CONFIG -> configBean = if (byteArray.isEmpty() && !isStrict) null else decodeBean(ConfigBean())
             else -> throw IllegalArgumentException("Unknown proxy entity type: $type")
@@ -289,6 +293,7 @@ data class ProxyEntity(
         TYPE_JUICITY -> "Juicity"
         TYPE_MASQUE -> "MASQUE"
         TYPE_CHAIN -> chainName
+        TYPE_STRATEGY_GROUP -> app.getString(R.string.action_new_strategy_group)
         TYPE_NEKO -> nekoBean!!.displayType()
         TYPE_CONFIG -> configBean!!.displayType()
         else -> "Undefined type $type"
@@ -317,6 +322,7 @@ data class ProxyEntity(
             TYPE_JUICITY -> juicityBean
             TYPE_MASQUE -> masqueBean
             TYPE_CHAIN -> chainBean
+            TYPE_STRATEGY_GROUP -> strategyGroupBean
             TYPE_NEKO -> nekoBean
             TYPE_CONFIG -> configBean
             else -> error("Undefined type $type")
@@ -325,7 +331,7 @@ data class ProxyEntity(
 
     fun haveLink(): Boolean {
         return when (type) {
-            TYPE_CHAIN -> false
+            TYPE_CHAIN, TYPE_STRATEGY_GROUP -> false
             else -> true
         }
     }
@@ -338,6 +344,7 @@ data class ProxyEntity(
             is ShadowTLSBean -> false
             is NekoBean -> false
             is ConfigBean -> false
+            is StrategyGroupBean -> false
             else -> true
         }
     }
@@ -471,6 +478,7 @@ data class ProxyEntity(
         juicityBean = null
         masqueBean = null
         chainBean = null
+        strategyGroupBean = null
         configBean = null
         nekoBean = null
 
@@ -563,6 +571,11 @@ data class ProxyEntity(
             is ChainBean -> {
                 type = TYPE_CHAIN
                 chainBean = bean
+            }
+
+            is StrategyGroupBean -> {
+                type = TYPE_STRATEGY_GROUP
+                strategyGroupBean = bean
             }
 
             is NekoBean -> {

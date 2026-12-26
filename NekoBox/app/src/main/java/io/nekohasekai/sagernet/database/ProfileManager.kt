@@ -149,6 +149,11 @@ object ProfileManager {
             if (ent.type == ProxyEntity.TYPE_CHAIN) {
                 ent.chainBean?.proxies?.forEach(::enqueueById)
             }
+            if (ent.type == ProxyEntity.TYPE_STRATEGY_GROUP) {
+                ent.strategyGroupBean?.resolveMembers()?.forEach { member ->
+                    enqueueById(member.id)
+                }
+            }
         }
 
         return ActiveServiceGraphDependencies(

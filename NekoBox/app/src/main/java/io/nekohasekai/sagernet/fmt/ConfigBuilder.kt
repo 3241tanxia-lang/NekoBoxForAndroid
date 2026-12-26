@@ -160,8 +160,12 @@ fun buildConfig(
                 it > 0 && it != proxy.id && !parseCustomRuleDirectives(rule.config).overridesGuiOutbound
             }
         }.toHashSet().toList()).associateBy { it.id }
-    val autoStrategy = (group?.strategy ?: GroupStrategy.SELECTOR) != GroupStrategy.SELECTOR
-    val buildSelector = !forTest && group != null && !forExport && (group.isSelector || autoStrategy)
+    val strategyGroupBean = proxy.strategyGroupBean
+    val autoStrategy = strategyGroupBean != null ||
+        (group?.strategy ?: GroupStrategy.SELECTOR) != GroupStrategy.SELECTOR
+    val buildSelector = !forExport && group != null && (
+        strategyGroupBean != null || (!forTest && (group.isSelector || autoStrategy))
+    )
     val userDNSRuleList = mutableListOf<DNSRule_DefaultOptions>()
     val domainListDNSDirectForce = mutableListOf<String>()
     val bypassDNSBeans = hashSetOf<AbstractBean>()
@@ -705,7 +709,14 @@ fun buildConfig(
 
         // build outbounds
         if (buildSelector) {
-            val list = group!!.id.let { SagerDatabase.proxyDao.getByGroup(it) }
+            val list = if (strategyGroupBean != null) {
+                strategyGroupBean.resolveMembers()
+            } else {
+                group!!.id.let { SagerDatabase.proxyDao.getByGroup(it) }
+            }.filter { it.type != ProxyEntity.TYPE_STRATEGY_GROUP }
+            if (strategyGroupBean != null && list.isEmpty()) {
+                throw IllegalStateException("Strategy group '${proxy.displayName()}' has no matching nodes")
+            }
             // WHY: Build standalone members before ChainBeans so any member referenced as a chain hop
             // registers its human-readable selector display tag in `globalOutbounds` instead of `g-<id>`.
             buildSelectorMembersSafely(
@@ -734,7 +745,7 @@ fun buildConfig(
                 }
             }
             selectorCandidateTags.addAll(selectorOutbounds)
-            val strategy = group.strategy
+            val strategy = strategyGroupBean?.strategy ?: group.strategy
             val autoType = when (strategy) {
                 GroupStrategy.URLTEST -> "nb-urltest"
                 GroupStrategy.FALLBACK -> "nb-fallback"
