@@ -46,6 +46,7 @@ import (
 	_ "github.com/sagernet/sing-box/transport/v2rayquic"
 
 	"libcore/protocol/juicity"
+	"libcore/protocol/policygroup"
 )
 
 func nekoboxAndroidInboundRegistry() *inbound.Registry {
@@ -72,6 +73,8 @@ func nekoboxAndroidOutboundRegistry() *outbound.Registry {
 
 	group.RegisterSelector(registry)
 	group.RegisterURLTest(registry)
+	policygroup.RegisterFallback(registry)
+	policygroup.RegisterLoadBalance(registry)
 
 	socks.RegisterOutbound(registry)
 	http.RegisterOutbound(registry)

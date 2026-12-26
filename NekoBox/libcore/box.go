@@ -78,6 +78,7 @@ func hasTunInboundOption(inbounds []option.Inbound) bool {
 func VersionBox() string {
 	version := []string{
 		"sing-box: " + constant.Version,
+		"mihomo: " + mihomoConstant.Version,
 		runtime.Version() + "@" + runtime.GOOS + "/" + runtime.GOARCH,
 	}
 
@@ -161,6 +162,13 @@ type BoxInstance struct {
 	connManager         adapter.ConnectionManager
 	dnsRouter           adapter.DNSRouter
 	dnsTransportManager adapter.DNSTransportManager
+
+	mihomo         bool
+	mihomoStarted  bool
+	mihomoConfig   string
+	mihomoTunFd    int32
+	mihomoLastUp   int64
+	mihomoLastDown int64
 }
 
 // CancelPendingOperations signals this instance's context without waiting for shutdown.
@@ -180,7 +188,7 @@ func (b *BoxInstance) acquireActiveBox() (*box.Box, context.Context, func(), err
 	}
 	b.access.Lock()
 	defer b.access.Unlock()
-	if b.state != boxStateStarted || b.Box == nil {
+	if b.state != boxStateStarted || (b.Box == nil && !b.mihomo) {
 		return nil, nil, nil, errors.New("box instance is not running")
 	}
 	b.inFlight.Add(1)
@@ -318,6 +326,14 @@ func (b *BoxInstance) Start() (err error) {
 	if b.state != boxStateIdle {
 		return errors.New("already started")
 	}
+	if b.mihomo {
+		if err = b.startMihomo(); err != nil {
+			b.state = boxStateFailed
+			return err
+		}
+		b.state = boxStateStarted
+		return nil
+	}
 	if b.Box == nil {
 		b.state = boxStateFailed
 		return errors.New("box is nil")
@@ -370,10 +386,16 @@ func (b *BoxInstance) Close() error {
 
 			rawBox = b.Box
 			closeRaw = b.closeRawBox
+			if b.mihomo {
+				rawBox = nil
+				closeRaw = nil
+			}
 		}()
 
 		b.inFlight.Wait()
-		if closeRaw != nil {
+		if b.mihomo {
+			closeErr = b.closeMihomo()
+		} else if closeRaw != nil {
 			closeErr = closeRaw(rawBox)
 		} else if rawBox != nil {
 			closeErr = rawBox.Close()
@@ -431,6 +453,9 @@ func (b *BoxInstance) SetV2rayStats(outbounds string) {
 	}
 	b.access.Lock()
 	defer b.access.Unlock()
+	if b.mihomo {
+		return
+	}
 	if b.state != boxStateIdle {
 		// WHY: Router.AppendTracker mutates Router.trackers without synchronization;
 		// calling SetV2rayStats after Start() races with active routed connections.
@@ -455,6 +480,9 @@ func (b *BoxInstance) QueryStats(tag, direct string) int64 {
 	if b == nil {
 		return 0
 	}
+	if b.mihomo {
+		return b.queryMihomoStats(direct)
+	}
 	svc := b.statsService.Load()
 	if svc == nil {
 		return 0
@@ -470,6 +498,9 @@ func (b *BoxInstance) QueryStats(tag, direct string) int64 {
 }
 
 func (b *BoxInstance) SelectOutbound(tag string) bool {
+	if b != nil && b.mihomo {
+		return b.selectMihomoOutbound(tag)
+	}
 	_, _, release, err := b.acquireActiveBox()
 	if err != nil {
 		return false
@@ -482,6 +513,9 @@ func (b *BoxInstance) SelectOutbound(tag string) bool {
 }
 
 func (b *BoxInstance) SelectedOutboundTag() string {
+	if b != nil && b.mihomo {
+		return b.selectedMihomoOutbound()
+	}
 	_, _, release, err := b.acquireActiveBox()
 	if err != nil {
 		return ""
@@ -515,6 +549,10 @@ func UrlTest(i *BoxInstance, link string, timeout int32) (latency int32, err err
 		client := createProxyHttpClient(nil, nil, timeoutDur)
 		defer client.CloseIdleConnections()
 		return speedtest.UrlTest(client, link, timeout, speedtest.UrlTestStandard_RTT)
+	}
+
+	if target.mihomo {
+		return urlTestMihomo(link, timeout)
 	}
 
 	rawBox, instCtx, release, acquireErr := target.acquireActiveBox()

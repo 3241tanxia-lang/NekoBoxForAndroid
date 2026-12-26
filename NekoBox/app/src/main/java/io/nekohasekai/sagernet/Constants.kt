@@ -151,6 +151,8 @@ object Key {
     const val GROUP_TYPE = "groupType"
     const val GROUP_ORDER = "groupOrder"
     const val GROUP_IS_SELECTOR = "groupIsSelector"
+    const val GROUP_STRATEGY = "groupStrategy"
+    const val PROXY_CORE = "proxyCore"
     const val GROUP_FRONT_PROXY = "groupFrontProxy"
     const val GROUP_LANDING_PROXY = "groupLandingProxy"
 
@@ -189,6 +191,18 @@ object IPv6Mode {
 object GroupType {
     const val BASIC = 0
     const val SUBSCRIPTION = 1
+}
+
+object GroupStrategy {
+    const val SELECTOR = 0
+    const val URLTEST = 1
+    const val FALLBACK = 2
+    const val LOADBALANCE = 3
+}
+
+object CoreType {
+    const val SINGBOX = "sing-box"
+    const val MIHOMO = "mihomo"
 }
 
 object GroupOrder {

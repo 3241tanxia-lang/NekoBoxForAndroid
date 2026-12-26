@@ -452,6 +452,21 @@
         <item>tls</item>
     </string-array>
 
+    <string-array name="group_strategies">
+        <item>Manual selector</item>
+        <item>Lowest latency</item>
+        <item>Failover</item>
+        <item>Load balance</item>
+    </string-array>
+    <string-array name="proxy_cores">
+        <item>sing-box</item>
+        <item>mihomo / Clash</item>
+    </string-array>
+    <string-array name="proxy_core_values" translatable="false">
+        <item>sing-box</item>
+        <item>mihomo</item>
+    </string-array>
+
     <string-array name="group_orders">
         <item>@string/group_order_origin</item>
         <item>@string/group_order_by_name</item>

@@ -29,6 +29,14 @@
             app:title="@string/service_mode"
             app:useSimpleSummaryProvider="true" />
         <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:defaultValue="sing-box"
+            app:entries="@array/proxy_cores"
+            app:entryValues="@array/proxy_core_values"
+            app:icon="@drawable/ic_device_developer_mode"
+            app:key="proxyCore"
+            app:title="@string/proxy_core"
+            app:useSimpleSummaryProvider="true" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
             app:defaultValue="0"
             app:entries="@array/tun_implementation"
             app:entryValues="@array/int_array_3"

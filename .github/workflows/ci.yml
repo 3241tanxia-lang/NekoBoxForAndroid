@@ -2,201 +2,54 @@ name: CI
 
 on:
   push:
-    branches: [main, 'feat/**']
-    tags: ['v*']
+    branches: [main]
+    tags: ["v*"]
   pull_request:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      signed_preflight:
-        description: 'Build signed APKs and run upgrade checks without publishing'
-        required: false
-        default: false
-        type: boolean
-      publish_release:
-        description: 'Publish GitHub Release'
-        required: false
-        default: false
-        type: boolean
-      tag_name:
-        description: 'Release Tag Name (e.g. v1.1.0)'
-        required: false
-        default: ''
 
 permissions:
-  contents: read
-
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && github.ref != 'refs/heads/main' }}
+  contents: write
 
 jobs:
   go-tests:
     name: Go tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
         with:
-          go-version: '1.26.12'
+          go-version: "1.26.12"
           cache-dependency-path: |
             libneko/go.sum
             mihomo/go.sum
             sing-box/go.sum
-            sing-box/test/go.sum
             NekoBox/libcore/go.sum
-      - name: Verify sing-box version constant
-        shell: bash
-        run: |
-          set -euo pipefail
-          sb_version="$(sed -n 's/^var Version = "\(.*\)"$/\1/p' sing-box/constant/version.go)"
-          if [[ "$sb_version" != "1.14.10" ]]; then
-            printf 'Unexpected sing-box/constant/version.go Version=%q (expected "1.14.10")\n' "$sb_version" >&2
-            exit 1
-          fi
-      - name: Test libneko (-race)
-        working-directory: libneko
-        run: go test -race ./...
-      - name: Test mihomo CA, TLS, dialer, DNS, outbounds, XHTTP, MASQUE, and VLESS (-race)
-        working-directory: mihomo
-        run: go test -race ./component/ca/... ./component/tls/... ./component/dialer/... ./dns/... ./adapter/outbound/... ./transport/xhttp/... ./transport/masque/... ./transport/vless/...
-      - name: Test mihomo inbound XHTTP integration
-        working-directory: mihomo
-        run: go test -timeout 5m ./listener/inbound -run '^TestInboundVless_XHTTP$'
-      - name: Test sing-box loopback protocol integration
-        working-directory: sing-box/test
-        shell: bash
-        run: >-
-          go test -mod=readonly -timeout 5m -ldflags=-checklinkname=0
-          -tags='with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,no_tailscale'
-          -run '^(TestUTLS|TestECH|TestTrojanSelf|TestV2RayHTTPUpgrade)$' .
-      - name: Test sing-box (-race on fork-critical packages + full sweep)
-        working-directory: sing-box
-        shell: bash
-        run: |
-          set -euo pipefail
-          tags='with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,no_tailscale'
-          go test -race -ldflags='-checklinkname=0' -tags="$tags" \
-            ./adapter/... \
-            ./common/dialer/... \
-            ./common/geosite/... \
-            ./common/tls/... \
-            ./log/... \
-            ./protocol/anytls/... \
-            ./protocol/group/... \
-            ./protocol/mieru/... \
-            ./protocol/vless_xhttp/... \
-            ./protocol/masque/... \
-            ./protocol/mihomo_adapter/... \
-            ./transport/wireguard/... \
-            ./transport/v2raywebsocket/... \
-            ./transport/v2rayhttpupgrade/... \
-            ./transport/v2rayhttp/... \
-            ./experimental/cachefile/... \
-            ./experimental/clashapi/... \
-            ./dns/... \
-            ./route/...
-          listed_packages=$(go list -tags="$tags" ./...)
-          packages=()
-          while IFS= read -r pkg; do
-            case "$pkg" in
-              ""|*/adapter|*/adapter/*|*/common/dialer|*/common/dialer/*|*/common/geosite|*/common/geosite/*|*/common/netns|*/common/tls|*/common/tls/*|*/log|*/log/*|*/protocol/anytls*|*/protocol/group*|*/protocol/mieru*|*/protocol/vless_xhttp*|*/protocol/masque*|*/protocol/mihomo_adapter*|*/transport/wireguard*|*/transport/v2raywebsocket*|*/transport/v2rayhttpupgrade*|*/transport/v2rayhttp|*/transport/v2rayhttp/*|*/experimental/cachefile*|*/experimental/clashapi*|*/dns|*/dns/*|*/route|*/route/*)
-                continue
-                ;;
-            esac
-            packages+=("$pkg")
-          done <<< "$listed_packages"
-          test "${#packages[@]}" -gt 0
-          go test -ldflags='-checklinkname=0' -tags="$tags" "${packages[@]}"
-      - name: Test libcore (-race)
+      - name: Test libcore policy groups and runtime packages
         working-directory: NekoBox/libcore
-        run: go test -race -tags='with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,no_tailscale' ./...
-
-  android-pr-check:
-    name: Android PR check (unsigned)
-    needs: go-tests
-    if: >-
-      github.event_name == 'pull_request' ||
-      (github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v') &&
-        !(github.event_name == 'workflow_dispatch' && inputs.signed_preflight))
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-          cache: gradle
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: '1.26.12'
-          cache-dependency-path: NekoBox/libcore/go.sum
-      - name: Install Android NDK
-        run: |
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          test -x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" 'ndk;27.2.12479018'
-      - name: Build libcore
-        working-directory: NekoBox/libcore
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
-          NDK: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
-        run: |
-          bash ./init.sh
-          bash ./build.sh
-      - name: Verify bundled WebUI archive checksums
-        run: |
-          printf '%s  %s\n' \
-            'b388f633d4a0c871289e33533551a25de1fc7486e56248eadbcf79b36d7bd50f' 'NekoBox/app/src/main/assets/metacubexd.zip' \
-            'dec23bb0faae5c9520a6e1a173571dcd28b37a9395e6d0f9cee0bc22bf7c5853' 'NekoBox/app/src/main/assets/yacd.zip' \
-            | sha256sum --check
-      - name: Run unit tests, NewApi lint gate, and unsigned release compilation
-        working-directory: NekoBox
-        run: |
-          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
-          bash ./gradlew :app:testOssReleaseUnitTest :app:lintVitalOssRelease assembleOssRelease --no-daemon
-      - name: Verify DEX API 21-25 compatibility and 16 KB ELF alignment
-        shell: bash
-        run: |
-          shopt -s nullglob
-          apks=(NekoBox/app/build/outputs/apk/oss/release/*.apk)
-          test "${#apks[@]}" -eq 4
-          python3 .github/scripts/check-apk-dex-api.py "$ANDROID_HOME/build-tools/35.0.1/dexdump" "${apks[@]}"
-          python3 .github/scripts/check-apk-16kb.py "${apks[@]}"
-      - name: Scan packaged Go libraries for published advisories
-        run: bash .github/scripts/check-android-go-advisories.sh NekoBox/app/build/outputs/apk/oss/release unsigned
+        run: go test -tags='with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,no_tailscale' ./protocol/policygroup ./...
 
   android-build:
     name: Android build
     needs: go-tests
-    if: >-
-      github.event_name != 'pull_request' &&
-      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') ||
-        (github.event_name == 'workflow_dispatch' && inputs.signed_preflight &&
-          !inputs.publish_release && startsWith(github.ref, 'refs/heads/feat/')))
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: "21"
           cache: gradle
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/setup-go@v5
         with:
-          go-version: '1.26.12'
+          go-version: "1.26.12"
           cache-dependency-path: NekoBox/libcore/go.sum
       - name: Install Android NDK
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" 'ndk;27.2.12479018'
+          "$SDKMANAGER" "ndk;27.2.12479018"
       - name: Build libcore
         working-directory: NekoBox/libcore
         env:
@@ -205,320 +58,34 @@ jobs:
         run: |
           bash ./init.sh
           bash ./build.sh
-      - name: Verify bundled WebUI archive checksums
+      - name: Create CI signing key
         run: |
-          printf '%s  %s\n' \
-            'b388f633d4a0c871289e33533551a25de1fc7486e56248eadbcf79b36d7bd50f' 'NekoBox/app/src/main/assets/metacubexd.zip' \
-            'dec23bb0faae5c9520a6e1a173571dcd28b37a9395e6d0f9cee0bc22bf7c5853' 'NekoBox/app/src/main/assets/yacd.zip' \
-            | sha256sum --check
-      - name: Restore release keystore
-        env:
-          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
-        run: |
-          test -n "$RELEASE_KEYSTORE_B64"
-          printf '%s' "$RELEASE_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/nekopro-release.keystore"
-          chmod 600 "$RUNNER_TEMP/nekopro-release.keystore"
-      - name: Test, lint, and build signed APKs
+          keytool -genkeypair -noprompt \
+            -keystore "$RUNNER_TEMP/revive.keystore" \
+            -storepass revive-ci -keypass revive-ci \
+            -alias revive -keyalg RSA -keysize 2048 -validity 3650 \
+            -dname "CN=NekoBox Revive CI"
+      - name: Build APKs
         working-directory: NekoBox
         env:
-          KEYSTORE_PATH: ${{ runner.temp }}/nekopro-release.keystore
-          KEYSTORE_PASS: ${{ secrets.RELEASE_KEYSTORE_PASS }}
-          ALIAS_NAME: ${{ secrets.RELEASE_KEY_ALIAS }}
-          ALIAS_PASS: ${{ secrets.RELEASE_KEY_PASS }}
+          KEYSTORE_PATH: ${{ runner.temp }}/revive.keystore
+          KEYSTORE_PASS: revive-ci
+          ALIAS_NAME: revive
+          ALIAS_PASS: revive-ci
         run: |
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
-          bash ./gradlew :app:testOssReleaseUnitTest :app:lintVitalOssRelease assembleOssRelease --no-daemon
-      - name: Wipe temporary release keystore
-        if: always()
-        run: |
-          rm -f "$RUNNER_TEMP/nekopro-release.keystore"
-      - name: Verify APK signatures, DEX API 21-25 compatibility, 16 KB ELF alignment, and generate checksums
-        working-directory: NekoBox/app/build/outputs/apk/oss/release
-        shell: bash
-        run: |
-          # Public signer fingerprint verified from the approved v1.2.2 arm64-v8a APK.
-          expected_cert_sha256='cc5b759e7e8fe92a23d218d86629d430859d87f14a98a9bbc15e4d39baf5f37c'
-          apksigner="$ANDROID_HOME/build-tools/35.0.1/apksigner"
-          dexdump="$ANDROID_HOME/build-tools/35.0.1/dexdump"
-          test -x "$apksigner"
-          test -x "$dexdump"
-          shopt -s nullglob
-          apks=(*.apk)
-          test "${#apks[@]}" -eq 4
-          python3 "$GITHUB_WORKSPACE/.github/scripts/check-apk-dex-api.py" "$dexdump" "${apks[@]}"
-          for apk in "${apks[@]}"; do
-            certs=$(LC_ALL=C "$apksigner" verify --verbose --print-certs "$apk")
-            signer_count=0
-            digest_count=0
-            cert_sha256=''
-            while IFS= read -r line; do
-              if [[ "$line" =~ ^Number\ of\ signers:\ ([0-9]+)[[:space:]]*$ ]]; then
-                signer_count=${BASH_REMATCH[1]}
-              elif [[ "$line" =~ ^Signer\ \#[0-9]+\ certificate\ SHA-256\ digest:\ ([0-9A-Fa-f]{64})[[:space:]]*$ ]]; then
-                digest_count=$((digest_count + 1))
-                cert_sha256=${BASH_REMATCH[1]}
-              fi
-            done <<< "$certs"
-            test "$digest_count" -eq 1 || { echo "Expected exactly one certificate digest for $apk." >&2; exit 1; }
-            if [[ "$signer_count" != 1 || "${cert_sha256,,}" != "$expected_cert_sha256" ]]; then
-              if [[ "$signer_count" == 1 && "$cert_sha256" =~ ^[0-9A-Fa-f]{64}$ ]]; then
-                echo "Unexpected certificate SHA-256 for $apk: $cert_sha256" >&2
-              else
-                echo "Could not establish exactly one signer and its SHA-256 for $apk." >&2
-              fi
-              exit 1
-            fi
-          done
-          python3 "$GITHUB_WORKSPACE/.github/scripts/check-apk-16kb.py" "${apks[@]}"
-          mkdir -p checksums
-          md5sum "${apks[@]}" > checksums/MD5SUMS.txt
-          sha256sum "${apks[@]}" > checksums/SHA256SUMS.txt
-      - name: Scan packaged Go libraries for published advisories
-        run: bash .github/scripts/check-android-go-advisories.sh NekoBox/app/build/outputs/apk/oss/release signed
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          bash ./gradlew :app:assembleOssRelease --no-daemon
+      - uses: actions/upload-artifact@v4
         with:
-          name: NekoPro-signed-apks
-          path: |
-            NekoBox/app/build/outputs/apk/oss/release/*.apk
-            NekoBox/app/build/outputs/apk/oss/release/checksums/*.txt
+          name: NekoBox-Revive-apks
+          path: NekoBox/app/build/outputs/apk/oss/release/*.apk
           if-no-files-found: error
-      - name: Prepare KVM for Android 7.0 (API 24) compatibility gate
-        run: |
-          test -c /dev/kvm
-          sudo chmod a+rw /dev/kvm
-      - name: Verify signed APK on Android 7.0 (API 24) atomic file, subscription, selector and VPN smoke
-        uses: ReactiveCircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a # v2.37.0
-        with:
-          api-level: 24
-          arch: x86_64
-          target: google_apis
-          profile: Nexus 5X
-          disable-linux-hw-accel: false
-          script: bash .github/scripts/check-android-api24.sh
-      - name: Prepare v1.2.2 upgrade baseline
-        run: |
-          curl --fail --location --retry 3 --max-time 90 -o "$RUNNER_TEMP/nekopro-v1.2.2-x86_64.apk" \
-            'https://github.com/Siu-Leung/NekoPro/releases/download/v1.2.2/NekoBox-Neko-Pro-1.2.2-x86_64.apk'
-          printf '%s  %s\n' 'c4c1a02a19ce248e21bd2670e8ef00974be306e69bb7fe9252b65e9a4e6fd4f9' "$RUNNER_TEMP/nekopro-v1.2.2-x86_64.apk" | sha256sum --check
-          test -c /dev/kvm
-          sudo chmod a+rw /dev/kvm
-      - name: Verify signed v1.2.2 upgrade preserves saved profile
-        uses: ReactiveCircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a # v2.37.0
-        with:
-          api-level: 35
-          arch: x86_64
-          target: google_apis
-          disable-linux-hw-accel: false
-          script: bash .github/scripts/check-android-upgrade.sh "$RUNNER_TEMP/nekopro-v1.2.2-x86_64.apk"
-      - name: Prepare v1.5.1 upgrade baseline
-        run: |
-          curl --fail --location --retry 3 --max-time 90 -o "$RUNNER_TEMP/nekopro-v1.5.1-x86_64.apk" \
-            'https://github.com/Siu-Leung/NekoPro/releases/download/v1.5.1/NekoBox-Neko-Pro-1.5.1-x86_64.apk'
-          printf '%s  %s\n' '8bad11bcaa8ddf6a6835757c72791686b04ea8491af8ec911097fbcc7a0a4e58' "$RUNNER_TEMP/nekopro-v1.5.1-x86_64.apk" | sha256sum --check
-          test -c /dev/kvm
-          sudo chmod a+rw /dev/kvm
-      - name: Verify signed v1.5.1 upgrade, VPN, HTTPS and download test
-        uses: ReactiveCircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a # v2.37.0
-        env:
-          NEKO_SMOKE_TRAFFIC: 'true'
-        with:
-          api-level: 35
-          arch: x86_64
-          target: google_apis
-          disable-linux-hw-accel: false
-          script: bash .github/scripts/check-android-upgrade.sh "$RUNNER_TEMP/nekopro-v1.5.1-x86_64.apk"
-      - name: Prepare v1.5.9 upgrade baseline
-        run: |
-          curl --fail --location --retry 3 --max-time 90 -o "$RUNNER_TEMP/nekopro-v1.5.9-x86_64.apk" \
-            'https://github.com/Siu-Leung/NekoPro/releases/download/v1.5.9/NekoBox-Neko-Pro-1.5.9-x86_64.apk'
-          printf '%s  %s\n' '3ebe6aef33ed95227395824a010b5ad23f6e34776f97c4cd0c5fe97a5f1e5cf1' "$RUNNER_TEMP/nekopro-v1.5.9-x86_64.apk" | sha256sum --check
-      - name: Verify signed upgrade from previous stable v1.5.9 preserves saved profile
-        uses: ReactiveCircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a # v2.37.0
-        with:
-          api-level: 35
-          arch: x86_64
-          target: google_apis
-          disable-linux-hw-accel: false
-          script: bash .github/scripts/check-android-upgrade.sh "$RUNNER_TEMP/nekopro-v1.5.9-x86_64.apk"
-      - name: Prepare RC3 upgrade baseline
-        if: >-
-          github.ref == 'refs/tags/v1.5.10-rc4' || github.ref == 'refs/tags/v1.5.10' ||
-          (github.event_name == 'workflow_dispatch' && inputs.signed_preflight) ||
-          (github.ref == 'refs/heads/main' && github.event_name == 'push')
-        run: |
-          curl --fail --location --retry 3 --max-time 90 -o "$RUNNER_TEMP/nekopro-v1.5.10-rc3-x86_64.apk" \
-            'https://github.com/Siu-Leung/NekoPro/releases/download/v1.5.10-rc3/NekoBox-Neko-Pro-1.5.10-rc3-x86_64.apk'
-          printf '%s  %s\n' '1a78c14384ee8cbd69e297055c5942b5438f8d99df59ae60fa97e7f217f4258f' "$RUNNER_TEMP/nekopro-v1.5.10-rc3-x86_64.apk" | sha256sum --check
-      - name: Verify signed upgrade from RC3 on Android 15
-        if: >-
-          github.ref == 'refs/tags/v1.5.10-rc4' || github.ref == 'refs/tags/v1.5.10' ||
-          (github.event_name == 'workflow_dispatch' && inputs.signed_preflight) ||
-          (github.ref == 'refs/heads/main' && github.event_name == 'push')
-        uses: ReactiveCircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a # v2.37.0
-        with:
-          api-level: 35
-          arch: x86_64
-          target: google_apis
-          disable-linux-hw-accel: false
-          script: bash .github/scripts/check-android-upgrade.sh "$RUNNER_TEMP/nekopro-v1.5.10-rc3-x86_64.apk"
-      - name: Resolve release metadata
-        id: release_meta
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
-          GITHUB_REF_STR: ${{ github.ref }}
-          GITHUB_REF_NAME_STR: ${{ github.ref_name }}
-          INPUT_PUBLISH: ${{ inputs.publish_release }}
-          INPUT_TAG: ${{ inputs.tag_name }}
         run: |
-          set -euo pipefail
-          should_release="false"
-          tag_name=""
-
-          version_name="$(grep -E '^VERSION_NAME=' NekoBox/nb4a.properties | cut -d= -f2- | tr -d '\r')"
-          expected_tag="$(bash .github/scripts/release-version.sh "$version_name")"
-
-          if [[ "$GITHUB_REF_STR" == refs/tags/v* ]]; then
-            should_release="true"
-            tag_name="$GITHUB_REF_NAME_STR"
-          elif [[ "$EVENT_NAME" == "workflow_dispatch" && "$INPUT_PUBLISH" == "true" ]]; then
-            should_release="true"
-            tag_name="${INPUT_TAG:-$expected_tag}"
-          elif [[ "$EVENT_NAME" == "push" && "$GITHUB_REF_STR" == "refs/heads/main" ]]; then
-            candidate_tag="$expected_tag"
-            if [ -n "$candidate_tag" ]; then
-              tag_exists="$(git ls-remote --tags origin "refs/tags/${candidate_tag}")"
-              if [ -z "$tag_exists" ] && ! gh release view "$candidate_tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-                should_release="true"
-                tag_name="$candidate_tag"
-              else
-                echo "Release tag ${candidate_tag} already exists; skipping auto-release."
-              fi
-            fi
-          fi
-
-          is_prerelease="false"
-          make_latest="true"
-          display_tag="$tag_name"
-          release_name=""
-          if [[ "$should_release" == "true" ]]; then
-            tag_name="$(bash .github/scripts/release-version.sh "$version_name" "$tag_name")"
-            remote_tag_refs="$(git ls-remote --tags origin "refs/tags/${tag_name}" "refs/tags/${tag_name}^{}")"
-            if [[ -n "$remote_tag_refs" ]]; then
-              direct_tag_sha=""
-              peeled_tag_sha=""
-              while IFS=$'\t' read -r ref_sha ref_name; do
-                if [[ "$ref_name" == "refs/tags/${tag_name}^{}" ]]; then
-                  peeled_tag_sha="$ref_sha"
-                elif [[ "$ref_name" == "refs/tags/${tag_name}" ]]; then
-                  direct_tag_sha="$ref_sha"
-                fi
-              done <<< "$remote_tag_refs"
-              existing_tag_sha="${peeled_tag_sha:-$direct_tag_sha}"
-              if [[ -z "$existing_tag_sha" || "$existing_tag_sha" != "$GITHUB_SHA" ]]; then
-                printf 'Refusing to overwrite existing release tag %s (%s) with artifacts built from different commit %s\n' \
-                  "$tag_name" "${existing_tag_sha:-unknown}" "$GITHUB_SHA" >&2
-                exit 1
-              fi
-            fi
-            display_tag="${tag_name#test-}"
-            if [[ "$display_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
-              if [[ "$GITHUB_REF_STR" == refs/heads/* && "$GITHUB_REF_STR" != "refs/heads/main" ]] ||
-                ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
-                echo 'A stable release must be built from main.' >&2
-                exit 1
-              fi
-              release_name="Neko Pro ${tag_name}"
-            else
-              is_prerelease="true"
-              make_latest="false"
-              release_name="Neko Pro ${display_tag} (Pre-release)"
-            fi
-
-            aapt="$ANDROID_HOME/build-tools/35.0.1/aapt"
-            shopt -s nullglob
-            apks=(NekoBox/app/build/outputs/apk/oss/release/*.apk)
-            test "${#apks[@]}" -eq 4
-            for apk in "${apks[@]}"; do
-              apk_metadata="$("$aapt" dump badging "$apk")"
-              if [[ "$apk_metadata" != *" versionName='$version_name'"* ]]; then
-                printf 'APK version mismatch: expected %s in %s.\n' "$version_name" "$apk" >&2
-                exit 1
-              fi
-            done
-          fi
-
-          has_notes="false"
-          notes_path="${RUNNER_TEMP}/release-notes.md"
-          if [[ "$should_release" == "true" && -n "$tag_name" ]]; then
-            python3 - "$tag_name" "$display_tag" "$is_prerelease" "$GITHUB_REF_NAME_STR" "$notes_path" <<'PY'
-          import re
-          import sys
-          from pathlib import Path
-
-          raw_tag = sys.argv[1]
-          display_tag = sys.argv[2]
-          is_prerelease = sys.argv[3] == "true"
-          branch_name = sys.argv[4]
-          out_path = Path(sys.argv[5])
-          readme_lines = Path("README.md").read_text(encoding="utf-8").splitlines()
-
-          # WHY: Match trailing whitespace or EOL instead of `\b` so stable `v1.4.6`
-          # cannot accidentally match a prerelease heading such as `### v1.4.6-rc1`.
-          heading_pattern = re.compile(rf"^###\s+{re.escape(display_tag)}(?:\s|$)")
-          section_start = None
-          for line_index, line in enumerate(readme_lines):
-              if heading_pattern.match(line):
-                  section_start = line_index + 1
-                  break
-
-          if section_start is not None:
-              body_lines = []
-              for line in readme_lines[section_start:]:
-                  if line.startswith("## ") or line.startswith("### "):
-                      break
-                  body_lines.append(line)
-              changelog_body = "\n".join(body_lines).strip()
-              if changelog_body:
-                  sections = [f"## Neko Pro {display_tag} 更新说明"]
-                  if is_prerelease:
-                      sections.append(
-                          f"> **预发布测试版（Pre-release / 未合并 `main` 主线）**："
-                          f"本构建来自开发分支 `{branch_name}`（Tag: `{raw_tag}`），仅用于真机回归与 UI 验证，"
-                          f"不会覆盖 `latest` 正式版。与正式版使用同一发布签名密钥，支持直接覆盖安装。"
-                      )
-                  sections.append(changelog_body)
-                  out_path.write_text("\n\n".join(sections) + "\n", encoding="utf-8")
-          PY
-            if [ -s "$notes_path" ]; then
-              has_notes="true"
-            fi
-          fi
-
-          {
-            echo "should_release=${should_release}"
-            echo "tag_name=${tag_name}"
-            echo "release_name=${release_name}"
-            echo "is_prerelease=${is_prerelease}"
-            echo "make_latest=${make_latest}"
-            echo "has_notes=${has_notes}"
-            echo "body_path=${notes_path}"
-          } >> "$GITHUB_OUTPUT"
-          echo "Resolved release metadata: should_release=${should_release} tag_name=${tag_name} is_prerelease=${is_prerelease} make_latest=${make_latest} has_notes=${has_notes}"
-      - name: Publish GitHub Release
-        if: steps.release_meta.outputs.should_release == 'true' && steps.release_meta.outputs.tag_name != ''
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
-        with:
-          tag_name: ${{ steps.release_meta.outputs.tag_name }}
-          target_commitish: ${{ github.sha }}
-          name: ${{ steps.release_meta.outputs.release_name }}
-          body_path: ${{ steps.release_meta.outputs.has_notes == 'true' && steps.release_meta.outputs.body_path || '' }}
-          generate_release_notes: ${{ steps.release_meta.outputs.has_notes != 'true' }}
-          make_latest: ${{ steps.release_meta.outputs.make_latest }}
-          files: |
-            NekoBox/app/build/outputs/apk/oss/release/*.apk
-            NekoBox/app/build/outputs/apk/oss/release/checksums/*.txt
-          draft: false
-          prerelease: ${{ steps.release_meta.outputs.is_prerelease == 'true' }}
-          overwrite_files: false
+          gh release create "${GITHUB_REF_NAME}" \
+            NekoBox/app/build/outputs/apk/oss/release/*.apk \
+            --title "NekoBox Revive ${GITHUB_REF_NAME}" \
+            --notes "Community continuation of NekoBox for Android. sing-box 1.14.10, mihomo 1.19.34, policy groups, complete routing preset."

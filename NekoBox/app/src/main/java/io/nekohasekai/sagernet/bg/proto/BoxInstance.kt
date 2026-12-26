@@ -105,7 +105,19 @@ abstract class BoxInstance(
         val tun = if (DataStore.serviceMode == io.nekohasekai.sagernet.Key.MODE_VPN)
             AndroidTunSettings(DataStore.mtu, DataStore.ipv6Mode) else null
         tunSettings = tun
-        val created = Libcore.newSingBoxInstance(tun?.align(config.config) ?: config.config, LocalResolverImpl)
+        val created = if (config.core == "mihomo") {
+            var yaml = config.config
+            var tunFd = -1
+            if (tun != null) {
+                val vpn = DataStore.vpnService ?: error("VPN service is not ready for mihomo")
+                tunFd = vpn.startVpn("", "", {})
+                yaml = yaml.replace("file-descriptor: 0", "file-descriptor: $tunFd")
+                    .replace("file-descriptor: '0'", "file-descriptor: $tunFd")
+            }
+            Libcore.newMihomoInstance(yaml, tunFd)
+        } else {
+            Libcore.newSingBoxInstance(tun?.align(config.config) ?: config.config, LocalResolverImpl)
+        }
         val shouldCloseImmediately = synchronized(boxLifecycleLock) {
             if (boxClosed) {
                 true

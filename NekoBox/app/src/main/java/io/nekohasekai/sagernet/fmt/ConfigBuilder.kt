@@ -74,6 +74,7 @@ class ConfigBuildResult(
     val referencedProfileIds: Set<Long> = emptySet(),
     val selectorCandidateTags: Set<String>? = null,
     val rootCustomProfileId: Long = 0L,
+    val core: String = "sing-box",
 ) {
     data class IndexEntity(var chain: LinkedHashMap<Int, ProxyEntity>)
 }
@@ -724,13 +725,38 @@ fun buildConfig(
             )
             val selectorOutbounds = list.mapNotNull { tagMap[it.id] }
             selectorCandidateTags.addAll(selectorOutbounds)
-            outbounds.add(0, Outbound_SelectorOptions().apply {
-                type = "selector"
-                tag = TAG_PROXY
-                default_ = tagMap[proxy.id]
-                outbounds = selectorOutbounds
-                interrupt_exist_connections = true
-            })
+            val strategy = group.strategy
+            when (strategy) {
+                GroupStrategy.URLTEST -> outbounds.add(0, CustomSingBoxOption(
+                    gson.toJson(
+                        mapOf(
+                            "type" to "urltest",
+                            "tag" to TAG_PROXY,
+                            "outbounds" to selectorOutbounds,
+                            "url" to DataStore.connectionTestURL,
+                            "interval" to "3m",
+                            "tolerance" to 50,
+                            "interrupt_exist_connections" to true,
+                        )
+                    )
+                ))
+                GroupStrategy.FALLBACK, GroupStrategy.LOADBALANCE -> outbounds.add(0, CustomSingBoxOption(
+                    gson.toJson(
+                        mapOf(
+                            "type" to if (strategy == GroupStrategy.FALLBACK) "nb-fallback" else "nb-loadbalance",
+                            "tag" to TAG_PROXY,
+                            "outbounds" to selectorOutbounds,
+                        )
+                    )
+                ))
+                else -> outbounds.add(0, Outbound_SelectorOptions().apply {
+                    type = "selector"
+                    tag = TAG_PROXY
+                    default_ = tagMap[proxy.id]
+                    outbounds = selectorOutbounds
+                    interrupt_exist_connections = true
+                })
+            }
         } else {
             buildChain(0, proxy)
             profileConfigDigests[proxy.id] = computeProfileConfigDigest(proxy, resolvedChainHops[proxy.id].orEmpty())
@@ -1017,7 +1043,7 @@ fun buildConfig(
         val configMap = it.asMap()
         Util.mergeJSON(configMap, proxy.requireBean().customConfigJson!!)
         migrateLegacyWireGuardOutbounds(configMap)
-        ConfigBuildResult(
+        val built = ConfigBuildResult(
             gson.toJson(configMap),
             externalIndexMap,
             proxy.id,
@@ -1039,6 +1065,11 @@ fun buildConfig(
                 )
             } else null,
         )
+        if (!forTest && !forExport && DataStore.proxyCore == CoreType.MIHOMO) {
+            buildClashRuntimeConfig(proxy, built, forExport)
+        } else {
+            built
+        }
     }
 
 }
@@ -1425,6 +1456,7 @@ internal fun computeGroupMetaDigest(group: ProxyGroup?): String {
             group.effectiveNodeDnsList().forEach { dns ->
                 append("dns=").append(dns).append('\n')
             }
+            append("strategy=").append(group.strategy).append('\n')
         }
         md.update(payload.toByteArray(Charsets.UTF_8))
     }

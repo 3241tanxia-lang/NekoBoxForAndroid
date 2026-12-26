@@ -148,6 +148,21 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
             R.id.action_manage_assets -> {
                 startActivity(Intent(requireContext(), AssetsActivity::class.java))
             }
+            R.id.action_apply_complete_rules -> {
+                MaterialAlertDialogBuilder(activity).setTitle(R.string.route_apply_complete)
+                    .setMessage(R.string.route_apply_complete_message)
+                    .setPositiveButton(R.string.yes) { _, _ ->
+                        runOnDefaultDispatcher {
+                            dbWriteMutex.withLock {
+                                io.nekohasekai.sagernet.database.CompleteRules.apply(replaceExisting = true)
+                            }
+                            ruleAdapter.reload()
+                            onMainDispatcher { if (isAdded) needReload() }
+                        }
+                    }
+                    .setNegativeButton(R.string.no, null)
+                    .show()
+            }
         }
         return true
     }

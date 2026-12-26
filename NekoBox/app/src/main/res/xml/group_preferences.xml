@@ -29,6 +29,15 @@
         app:key="groupIsSelector"
         app:title="@string/use_selector" />
 
+    <moe.matsuri.nb4a.ui.SimpleMenuPreference
+        app:defaultValue="0"
+        app:entries="@array/group_strategies"
+        app:entryValues="@array/int_array_4"
+        app:icon="@drawable/ic_baseline_low_priority_24"
+        app:key="groupStrategy"
+        app:title="@string/group_strategy"
+        app:useSimpleSummaryProvider="true" />
+
     <io.nekohasekai.sagernet.widget.OutboundPreference
         app:icon="@drawable/ic_hardware_router"
         app:key="groupFrontProxy"
