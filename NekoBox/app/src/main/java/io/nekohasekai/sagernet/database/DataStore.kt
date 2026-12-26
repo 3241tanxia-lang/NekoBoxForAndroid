@@ -333,6 +333,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var groupStrategy by profileCacheStore.stringToInt(Key.GROUP_STRATEGY)
     var proxyCore by configurationStore.string(Key.PROXY_CORE) { CoreType.SINGBOX }
     var completeRulesApplied by configurationStore.boolean("completeRulesApplied")
+    var autoStrategyApplied by configurationStore.boolean("autoStrategyApplied")
 
     var subscriptionLink by profileCacheStore.string(Key.SUBSCRIPTION_LINK)
     var subscriptionForceResolve by profileCacheStore.boolean(Key.SUBSCRIPTION_FORCE_RESOLVE)

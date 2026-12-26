@@ -77,6 +77,21 @@ class SagerNet : Application(),
             runOnDefaultDispatcher {
                 PackageCache.register()
                 cleanWebview()
+                if (isMainProcess) {
+                    runCatching {
+                        io.nekohasekai.sagernet.database.ProfileManager.getRules()
+                        if (!DataStore.autoStrategyApplied) {
+                            io.nekohasekai.sagernet.database.SagerDatabase.groupDao.allGroups().forEach { group ->
+                                if (group.strategy == GroupStrategy.SELECTOR) {
+                                    group.isSelector = true
+                                    group.strategy = GroupStrategy.URLTEST
+                                    io.nekohasekai.sagernet.database.SagerDatabase.groupDao.updateGroup(group)
+                                }
+                            }
+                            DataStore.autoStrategyApplied = true
+                        }
+                    }.onFailure { Logs.w(it) }
+                }
             }
         }
 

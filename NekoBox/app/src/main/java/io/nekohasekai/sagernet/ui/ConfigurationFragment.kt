@@ -39,6 +39,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 import io.nekohasekai.sagernet.GroupOrder
+import io.nekohasekai.sagernet.GroupStrategy
 import io.nekohasekai.sagernet.GroupType
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
@@ -873,6 +874,14 @@ class ConfigurationFragment() : ToolbarFragment(R.layout.layout_group_list),
 
             R.id.action_search_nodes -> {
                 toggleInlineNodeSearch()
+            }
+
+            R.id.action_strategy_selector -> setCurrentGroupStrategy(GroupStrategy.SELECTOR)
+            R.id.action_strategy_urltest -> setCurrentGroupStrategy(GroupStrategy.URLTEST)
+            R.id.action_strategy_fallback -> setCurrentGroupStrategy(GroupStrategy.FALLBACK)
+            R.id.action_strategy_loadbalance -> setCurrentGroupStrategy(GroupStrategy.LOADBALANCE)
+            R.id.action_open_route -> {
+                (activity as? MainActivity)?.displayFragmentWithId(R.id.nav_route)
             }
 
             R.id.action_scan_qr_code -> {
@@ -4187,6 +4196,27 @@ class ConfigurationFragment() : ToolbarFragment(R.layout.layout_group_list),
                 }
             }
         }
+    }
+
+    private fun setCurrentGroupStrategy(strategy: Int): Boolean {
+        runOnDefaultDispatcher {
+            val group = DataStore.currentGroup()
+            group.isSelector = true
+            group.strategy = strategy
+            GroupManager.updateGroup(group)
+            onMainDispatcher {
+                if (!isAdded) return@onMainDispatcher
+                snackbar(getString(R.string.group_strategy_applied, getString(strategyLabel(strategy)))).show()
+            }
+        }
+        return true
+    }
+
+    private fun strategyLabel(strategy: Int): Int = when (strategy) {
+        GroupStrategy.URLTEST -> R.string.strategy_urltest
+        GroupStrategy.FALLBACK -> R.string.strategy_fallback
+        GroupStrategy.LOADBALANCE -> R.string.strategy_loadbalance
+        else -> R.string.strategy_manual
     }
 
 }

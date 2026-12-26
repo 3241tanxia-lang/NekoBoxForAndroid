@@ -2,7 +2,13 @@
 <resources>
     <string name="app_desc">NekoBox for Android 的社区延续版，内置 sing-box 1.14、可切换的 mihomo 内核、节点策略组与完整分流规则。</string>
     <string name="proxy_core">代理内核</string>
-    <string name="group_strategy">策略组模式</string>
+    <string name="group_strategy">节点策略</string>
+    <string name="strategy_manual">手动选择</string>
+    <string name="strategy_urltest">自动：最低延迟</string>
+    <string name="strategy_fallback">自动：故障转移</string>
+    <string name="strategy_loadbalance">自动：负载均衡</string>
+    <string name="group_strategy_applied">节点策略已设为 %1$s</string>
+    <string name="menu_route_rules">分流规则</string>
     <string name="route_apply_complete">套用完整分流规则</string>
     <string name="route_apply_complete_message">要用内置完整分流模板替换当前规则吗？</string>
     <string name="project">项目</string>

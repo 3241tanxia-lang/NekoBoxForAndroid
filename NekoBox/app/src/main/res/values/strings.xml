@@ -4,7 +4,13 @@
     <string name="app_name_long" translatable="false">NekoBox Modify</string>
     <string name="app_desc">Community continuation of NekoBox for Android with sing-box 1.14, a selectable mihomo core, policy groups, and a full routing preset.</string>
     <string name="proxy_core">Proxy core</string>
-    <string name="group_strategy">Group strategy</string>
+    <string name="group_strategy">Node strategy</string>
+    <string name="strategy_manual">Manual select</string>
+    <string name="strategy_urltest">Auto: lowest latency</string>
+    <string name="strategy_fallback">Auto: failover</string>
+    <string name="strategy_loadbalance">Auto: load balance</string>
+    <string name="group_strategy_applied">Node strategy set to %1$s</string>
+    <string name="menu_route_rules">Routing rules</string>
     <string name="route_apply_complete">Apply complete routing rules</string>
     <string name="route_apply_complete_message">Replace current routing rules with the built-in complete preset?</string>
     <string name="project">Project</string>

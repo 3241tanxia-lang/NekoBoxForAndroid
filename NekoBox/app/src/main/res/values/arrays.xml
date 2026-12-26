@@ -453,10 +453,10 @@
     </string-array>
 
     <string-array name="group_strategies">
-        <item>Manual selector</item>
-        <item>Lowest latency</item>
-        <item>Failover</item>
-        <item>Load balance</item>
+        <item>@string/strategy_manual</item>
+        <item>@string/strategy_urltest</item>
+        <item>@string/strategy_fallback</item>
+        <item>@string/strategy_loadbalance</item>
     </string-array>
     <string-array name="proxy_cores">
         <item>sing-box</item>

@@ -4,6 +4,7 @@ import androidx.room.*
 import com.esotericsoftware.kryo.io.ByteBufferInput
 import com.esotericsoftware.kryo.io.ByteBufferOutput
 import io.nekohasekai.sagernet.GroupOrder
+import io.nekohasekai.sagernet.GroupStrategy
 import io.nekohasekai.sagernet.GroupType
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.fmt.Serializable
@@ -27,7 +28,7 @@ data class ProxyGroup(
     // 本组所有内置节点共用的手填入口 DNS。旧订阅将手填值存于 SubscriptionBean；读取时兼容。
     var outboundDns: String? = null,
     @ColumnInfo(defaultValue = "0")
-    var strategy: Int = 0,
+    var strategy: Int = GroupStrategy.URLTEST,
 ) : Serializable() {
 
     @Transient

@@ -102,6 +102,31 @@
                 android:id="@+id/action_search_nodes"
                 android:title="@string/action_search_nodes" />
             <item
+                android:id="@+id/action_group_strategy"
+                android:title="@string/group_strategy">
+                <menu>
+                    <group
+                        android:id="@+id/group_strategy_items"
+                        android:checkableBehavior="single">
+                        <item
+                            android:id="@+id/action_strategy_selector"
+                            android:title="@string/strategy_manual" />
+                        <item
+                            android:id="@+id/action_strategy_urltest"
+                            android:title="@string/strategy_urltest" />
+                        <item
+                            android:id="@+id/action_strategy_fallback"
+                            android:title="@string/strategy_fallback" />
+                        <item
+                            android:id="@+id/action_strategy_loadbalance"
+                            android:title="@string/strategy_loadbalance" />
+                    </group>
+                </menu>
+            </item>
+            <item
+                android:id="@+id/action_open_route"
+                android:title="@string/menu_route_rules" />
+            <item
                 android:id="@+id/action_update_subscription"
                 android:title="@string/update_current_subscription" />
             <item
